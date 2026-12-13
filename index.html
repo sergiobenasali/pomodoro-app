@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pomodoro</title>
+<meta name="claude:search" content="A pomodoro timer for focus sessions. Pick focus, short break or long break, start and pause the countdown, and change the lengths in settings. Dark and light themes, a sound when time is up. Similar to Forest or Focus To-Do timers.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d9402b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#eef3f1;--ink:#14231f;--mute:#5b6e68;--card:#fff;--line:#d3dedb;--accent:#d9402b;--on:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1815;--ink:#e8f0ed;--mute:#8da39c;--card:#17231f;--line:#2a3b36;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1815;--ink:#e8f0ed;--mute:#8da39c;--card:#17231f;--line:#2a3b36;color-scheme:dark}
+body[data-mode="short"]{--accent:#2f8f78}
+body[data-mode="long"]{--accent:#3b6fb6}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Sora,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;transition:background .3s}
+main{max-width:440px;margin:0 auto;padding:20px 20px 40px;display:flex;flex-direction:column;align-items:center;gap:22px}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;width:100%}
+.tabs button{flex:1;border:0;background:none;color:var(--mute);font:600 14px Sora,system-ui,sans-serif;padding:10px 4px;border-radius:999px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
+.dial{position:relative;width:min(80vw,320px);aspect-ratio:1}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+.dial circle{fill:none;stroke-width:10}
+.track{stroke:var(--line)}
+.arc{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .3s linear}
+.time{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.time b{font-size:clamp(52px,17vw,72px);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.time span{color:var(--mute);font-size:14px;margin-top:2px}
+.row{display:flex;gap:12px;align-items:center}
+.go{border:0;background:var(--accent);color:var(--on);font:700 18px Sora,system-ui,sans-serif;padding:16px 44px;border-radius:999px;cursor:pointer;min-width:150px}
+.sec{border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Sora,system-ui,sans-serif;padding:14px 18px;border-radius:999px;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.dots{display:flex;gap:8px;min-height:14px}
+.dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--line)}
+.dots i.on{background:var(--accent);border-color:var(--accent)}
+details{width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:0 16px}
+summary{cursor:pointer;font-weight:600;padding:16px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+.set{display:grid;gap:14px;padding:0 0 16px}
+.set label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}
+.set input[type=number]{width:84px;font:600 16px Sora,system-ui,sans-serif;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:center}
+.set input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
+.hint{color:var(--mute);font-size:13px;margin:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-mode="focus">
+<main>
+  <div class="tabs" role="group" aria-label="Timer mode">
+    <button data-m="focus" aria-pressed="true">Focus</button>
+    <button data-m="short" aria-pressed="false">Short break</button>
+    <button data-m="long" aria-pressed="false">Long break</button>
+  </div>
+  <div class="dial">
+    <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="track" cx="100" cy="100" r="92"/><circle class="arc" id="arc" cx="100" cy="100" r="92"/></svg>
+    <div class="time"><b id="clock" role="timer" aria-live="off">25:00</b><span id="label">Ready to focus</span></div>
+  </div>
+  <div class="row">
+    <button class="sec" id="reset" aria-label="Reset timer">Reset</button>
+    <button class="go" id="go">Start</button>
+    <button class="sec" id="skip" aria-label="Skip to next">Skip</button>
+  </div>
+  <div class="dots" id="dots" aria-label="Focus sessions completed"></div>
+  <details id="settings">
+    <summary>Settings</summary>
+    <div class="set">
+      <label>Focus (minutes)<input type="number" id="s-focus" min="1" max="180" inputmode="numeric"></label>
+      <label>Short break (minutes)<input type="number" id="s-short" min="1" max="60" inputmode="numeric"></label>
+      <label>Long break (minutes)<input type="number" id="s-long" min="1" max="90" inputmode="numeric"></label>
+      <label>Focus sessions before a long break<input type="number" id="s-every" min="2" max="12" inputmode="numeric"></label>
+      <label>Start next timer automatically<input type="checkbox" id="s-auto"></label>
+      <label>Play a sound when time is up<input type="checkbox" id="s-sound"></label>
+      <p class="hint">Keep this tab open while the timer runs. Phones may pause it when the screen locks.</p>
+    </div>
+  </details>
+</main>
+<script>
+(function(){
+var DEF={focus:25,short:5,long:15,every:4,auto:false,sound:true};
+var cfg=Object.assign({},DEF);
+try{var saved=JSON.parse(localStorage.getItem("pomo-cfg")||"null");if(saved)Object.assign(cfg,saved)}catch(e){}
+function save(){try{localStorage.setItem("pomo-cfg",JSON.stringify(cfg))}catch(e){}}
+var mode="focus",running=false,endAt=0,remaining=cfg.focus*60000,done=0,timer=null,actx=null,wake=null;
+var $=function(id){return document.getElementById(id)};
+var arc=$("arc"),C=2*Math.PI*92;
+arc.style.strokeDasharray=C;
+var names={focus:"Focus",short:"Short break",long:"Long break"};
+function total(){return cfg[mode]*60000}
+function fmt(ms){var s=Math.ceil(ms/1000),m=Math.floor(s/60);s=s%60;return (m<10?"0":"")+m+":"+(s<10?"0":"")+s}
+function render(){
+  $("clock").textContent=fmt(remaining);
+  arc.style.strokeDashoffset=C*(1-remaining/total());
+  $("go").textContent=running?"Pause":(remaining<total()?"Resume":"Start");
+  $("label").textContent=running?names[mode]:(remaining<total()?"Paused":(mode==="focus"?"Ready to focus":"Time to rest"));
+  document.title=(running?fmt(remaining)+" · ":"")+names[mode];
+  document.body.dataset.mode=mode;
+  document.querySelectorAll(".tabs button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.m===mode)});
+  var d=$("dots"),n=done%cfg.every,h="";
+  for(var i=0;i<cfg.every;i++)h+='<i class="'+(i<n||(done>0&&n===0&&mode==="long")?"on":"")+'"></i>';
+  d.innerHTML=h;
+}
+function setMode(m){stop();mode=m;remaining=total();render()}
+function tick(){
+  remaining=endAt-Date.now();
+  if(remaining<=0){remaining=0;finish();return}
+  render();
+}
+function start(){
+  if(running)return;
+  running=true;endAt=Date.now()+remaining;
+  timer=setInterval(tick,250);
+  try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(w){wake=w}).catch(function(){})}catch(e){}
+  if(cfg.sound)unlock();
+  render();
+}
+function stop(){
+  running=false;clearInterval(timer);
+  try{if(wake){wake.release();wake=null}}catch(e){}
+}
+function unlock(){
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume()}catch(e){}
+}
+function beep(){
+  if(!cfg.sound)return;
+  try{
+    unlock();if(!actx)return;
+    [0,.35,.7].forEach(function(t){
+      var o=actx.createOscillator(),g=actx.createGain();
+      o.frequency.value=880;o.connect(g);g.connect(actx.destination);
+      var s=actx.currentTime+t;
+      g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.35,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+.25);
+      o.start(s);o.stop(s+.3);
+    });
+  }catch(e){}
+}
+function next(){
+  if(mode==="focus"){done++;return done%cfg.every===0?"long":"short"}
+  return "focus";
+}
+function finish(){
+  stop();beep();
+  try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}
+  var auto=cfg.auto;
+  mode=next();remaining=total();render();
+  if(auto)start();
+}
+$("go").onclick=function(){running?(stop(),render()):start()};
+$("reset").onclick=function(){stop();remaining=total();render()};
+$("skip").onclick=function(){stop();mode=next();remaining=total();render()};
+document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){setMode(b.dataset.m)}});
+document.addEventListener("visibilitychange",function(){if(running)tick()});
+// settings
+var nums={"s-focus":"focus","s-short":"short","s-long":"long","s-every":"every"};
+Object.keys(nums).forEach(function(id){
+  var el=$(id),k=nums[id];el.value=cfg[k];
+  el.onchange=function(){
+    var v=Math.round(Number(el.value)),lo=+el.min,hi=+el.max;
+    if(!isFinite(v)||v<lo)v=lo;if(v>hi)v=hi;
+    el.value=v;cfg[k]=v;save();
+    if(!running&&k===mode){remaining=total()}
+    render();
+  };
+});
+$("s-auto").checked=cfg.auto;$("s-auto").onchange=function(){cfg.auto=this.checked;save()};
+$("s-sound").checked=cfg.sound;$("s-sound").onchange=function(){cfg.sound=this.checked;save();if(this.checked){unlock();beep()}};
+remaining=total();render();
+})();
+</script>
+</body>
+</html>
