@@ -74,6 +74,7 @@ summary::-webkit-details-marker{display:none}
       <label>Focus sessions before a long break<input type="number" id="s-every" min="2" max="12" inputmode="numeric"></label>
       <label>Start next timer automatically<input type="checkbox" id="s-auto"></label>
       <label>Play a sound when time is up<input type="checkbox" id="s-sound"></label>
+      <button class="sec" id="test" type="button">Test sound</button>
       <p class="hint">Keep this tab open while the timer runs. Phones may pause it when the screen locks.</p>
     </div>
   </details>
@@ -124,16 +125,16 @@ function stop(){
 function unlock(){
   try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume()}catch(e){}
 }
-function beep(){
-  if(!cfg.sound)return;
+function beep(force){
+  if(!cfg.sound&&!force)return;
   try{
     unlock();if(!actx)return;
-    [0,.35,.7].forEach(function(t){
+    [0,.5,1,1.5,2].forEach(function(t){
       var o=actx.createOscillator(),g=actx.createGain();
-      o.frequency.value=880;o.connect(g);g.connect(actx.destination);
+      o.type="triangle";o.frequency.value=988;o.connect(g);g.connect(actx.destination);
       var s=actx.currentTime+t;
-      g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.35,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+.25);
-      o.start(s);o.stop(s+.3);
+      g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.9,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+.4);
+      o.start(s);o.stop(s+.45);
     });
   }catch(e){}
 }
@@ -167,6 +168,7 @@ Object.keys(nums).forEach(function(id){
 });
 $("s-auto").checked=cfg.auto;$("s-auto").onchange=function(){cfg.auto=this.checked;save()};
 $("s-sound").checked=cfg.sound;$("s-sound").onchange=function(){cfg.sound=this.checked;save();if(this.checked){unlock();beep()}};
+$("test").onclick=function(){unlock();beep(true)};
 remaining=total();render();
 })();
 </script>
